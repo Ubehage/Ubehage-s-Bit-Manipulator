@@ -87,15 +87,17 @@ Private Function ShowClassicMsgBox(MsgTitle As String, MsgMainMessage As String,
   Else
     mButtons = vbOKOnly
   End If
-  If (MsgStyle And mbsError) Or (MsgStyle And mbsShieldError) Then
-    mButtons = mButtons Or vbExclamation
-  ElseIf (MsgStyle And mbsInformation) Then
-    mButtons = mButtons Or vbInformation
-  ElseIf (MsgStyle And mbsQuestion) Then
-    mButtons = mButtons Or vbQuestion
-  ElseIf (MsgStyle And mbsWarning) Or (MsgStyle And mbsShieldWarning) Then
-    mButtons = mButtons Or vbCritical
-  End If
+  'The styles are plain numbers, not bit flags, so they are compared one by one.
+  Select Case MsgStyle
+    Case mbsError, mbsShieldError
+      mButtons = mButtons Or vbCritical
+    Case mbsWarning, mbsShieldWarning
+      mButtons = mButtons Or vbExclamation
+    Case mbsQuestion
+      mButtons = mButtons Or vbQuestion
+    Case mbsInformation, mbsShieldOK
+      mButtons = mButtons Or vbInformation
+  End Select
   mText = MsgMainMessage
   If MsgDescription <> "" Then mText = mText & vbCrLf & vbCrLf & MsgDescription
   r = MsgBox(mText, mButtons, MsgTitle)

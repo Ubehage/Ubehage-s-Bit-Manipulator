@@ -116,10 +116,11 @@ Public Property Let Enabled(New_Enabled As Boolean)
   m_Enabled = New_Enabled
   UserControl.PropertyChanged PROPNAME_ENABLED
   If m_Enabled = False Then
-    EndHover , True
+    'Clear the pressed state first, so EndHover releases the mouse capture.
     m_MouseIsDown = False
     m_KeyIsDown = False
     m_IsPressed = False
+    EndHover , True
   Else
     Refresh
   End If
@@ -323,7 +324,9 @@ Private Sub StartHover(Optional DoNotRefresh As Boolean = False, Optional ForceR
     Refresh
     SetScreenRect
   End If
-  If m_IsCapturing = True Then Exit Sub
+  'Windows can take the capture away (Alt+Tab, a dialog box). Check that we really
+  'still have it, or the button stays highlighted after the mouse has left.
+  If m_IsCapturing = True Then If GetCapture() = UserControl.hWnd Then Exit Sub
   Call SetCapture(UserControl.hWnd)
   m_IsCapturing = True
 End Sub

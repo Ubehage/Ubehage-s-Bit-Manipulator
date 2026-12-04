@@ -6,7 +6,9 @@ Global Const APP_NAME = "Ubehage's Bit Manipulator"
 Global ChangedByCode As Boolean
 
 Sub Main()
-  Call InitCommonControls
+  'ccStandard_Classes is left out on purpose. With it, the program crashes
+  'when it closes (exit code 0xC000041D). Tested 2026-12-04.
+  Call InitCommonControls(ccAll_Classes And Not ccStandard_Classes)
   Randomize Timer
   LoadForm
 End Sub

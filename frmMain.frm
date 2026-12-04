@@ -324,7 +324,7 @@ Private Const SETTINGS_ONTOP  As String = "OnTop"
 Private Const BUTTON_SPACING As Long = 150
 
 Private Const SIZE_CAPTION  As String = "Selected file size: %s bytes"
-Private Const FILENAME_MASK As String = "%f% [fucked by Ube].%e%"
+Private Const FILENAME_MASK As String = "%f% [fucked by Ube]%e%"
 
 Dim TargetFileSize As Currency
 Dim BytePosition As Currency
@@ -333,7 +333,7 @@ Dim BitIndex As Integer
 Dim ResizedByCode As Boolean
 
 Friend Sub SetForm()
-  Me.Caption = APP_NAME & " [" & CStr(App.Major) & "," & CStr(App.Minor) & "." & CStr(App.Revision) & "]"
+  Me.Caption = APP_NAME & " [" & CStr(App.Major) & "." & CStr(App.Minor) & "." & CStr(App.Revision) & "]"
   Me.Show
   UpdateFileSize
 End Sub
@@ -431,14 +431,28 @@ SettingsError:
 End Sub
 
 Private Function GetNewFileNameFromMask() As String
-  Dim fN As String, fE As String, i As Long
+  Dim fN As String, fE As String, i As Long, s As Long
   fN = txtFileName.Text
   i = InStrRev(fN, ".")
-  If i > 0 Then
-    fE = Right$(fN, (Len(fN) - i))
+  s = InStrRev(fN, "\")
+  If InStrRev(fN, "/") > s Then s = InStrRev(fN, "/")
+  'A dot only starts the extension when it is inside the file name itself,
+  'not in a folder name, and not as the first character of the file name.
+  'fE keeps its dot, so a file without extension gets no dot at the end.
+  If i > (s + 1) Then
+    fE = Mid$(fN, i)
     fN = Left$(fN, (i - 1))
   End If
-  GetNewFileNameFromMask = Replace$(Replace$(FILENAME_MASK, "%f%", fN), "%e%", fE)
+  GetNewFileNameFromMask = Replace$(FILENAME_MASK, "%f%", fN)
+  GetNewFileNameFromMask = Replace$(GetNewFileNameFromMask, "%e%", fE)
+End Function
+
+'Returns the number in Text, or 0 if Text is anything else than a whole number.
+'Only the digits 0-9 are accepted, so pasted text can never cause an error.
+Private Function ParseWholeNumber(Text As String) As Currency
+  If (Len(Text) = 0 Or Len(Text) > 14) Then Exit Function
+  If Text Like "*[!0-9]*" Then Exit Function
+  ParseWholeNumber = CCur(Text)
 End Function
 
 Private Sub chkOnTop_Click()
@@ -448,20 +462,20 @@ End Sub
 Private Sub cmdBrowse_Click()
   Dim fName As String
   fName = BrowseForFileA("Select file to modify...", Me.hWnd)
-  If (fName <> "" Or FileExistsA(fName) = True) Then txtFileName.Text = fName
+  If fName <> "" Then If FileExistsA(fName) = True Then txtFileName.Text = fName
 End Sub
 
 Private Sub cmdNewFile_Click()
   Dim nFile As String
   If chkBrowse.Value = vbChecked Then
-    nFile = BrowseForFileA("Select target file...", Me.hWnd)
+    nFile = BrowseForFileA("Select target file...", Me.hWnd, True)
   Else
     nFile = GetNewFileNameFromMask()
   End If
   If nFile <> "" Then
-    If ManipulateBitToNewFile(txtFileName.Text, nFile, CCur(txtBytePos.Text), CInt(txtBit.Text), IIf(chkRemoveBit.Value = vbChecked, Bit_Manipulation_Method.bmRemove, Bit_Manipulation_Method.bmFlip)) = True Then
-      Call ShowMessageBox("Done!", APP_NAME & " successfully saved the new file.", "Data was saved to """ & nFile & """." & vbCrLf & "Byte number " & txtBytePos.Text & " has been manipulated." & vbCrLf & _
-                          "The bit at index " & txtBit.Text & " was " & IIf(chkRemoveBit.Value = vbChecked, "removed", "flipped") & ".", mbsShieldOK, mbbOK)
+    If ManipulateBitToNewFile(txtFileName.Text, nFile, BytePosition, BitIndex, IIf(chkRemoveBit.Value = vbChecked, Bit_Manipulation_Method.bmRemove, Bit_Manipulation_Method.bmFlip)) = True Then
+      Call ShowMessageBox("Done!", APP_NAME & " successfully saved the new file.", "Data was saved to """ & nFile & """." & vbCrLf & "Byte number " & CStr(BytePosition) & " has been manipulated." & vbCrLf & _
+                          "The bit at index " & CStr(BitIndex) & " was " & IIf(chkRemoveBit.Value = vbChecked, "removed", "flipped") & ".", mbsShieldOK, mbbOK)
     Else
       Call ShowMessageBox("Failed!", APP_NAME & " failed to save the new file.", "", mbsShieldError, mbbOK)
     End If
@@ -474,15 +488,17 @@ Private Sub cmdRandom_Click()
 End Sub
 
 Private Sub cmdTarget_Click()
-  If ManipulateBitInFile(txtFileName.Text, CCur(txtBytePos.Text), CInt(txtBit.Text), IIf(chkRemoveBit.Value = vbChecked, Bit_Manipulation_Method.bmRemove, Bit_Manipulation_Method.bmFlip)) = True Then
-    Call ShowMessageBox("Done!", APP_NAME & " successfully changed the file.", "Byte number " & txtBytePos.Text & " has been manipulated." & vbCrLf & _
-                        "The bit at index " & txtBit.Text & " was " & IIf(chkRemoveBit.Value = vbChecked, "removed", "flipped") & ".", mbsShieldOK, mbbOK)
+  If ManipulateBitInFile(txtFileName.Text, BytePosition, BitIndex, IIf(chkRemoveBit.Value = vbChecked, Bit_Manipulation_Method.bmRemove, Bit_Manipulation_Method.bmFlip)) = True Then
+    Call ShowMessageBox("Done!", APP_NAME & " successfully changed the file.", "Byte number " & CStr(BytePosition) & " has been manipulated." & vbCrLf & _
+                        "The bit at index " & CStr(BitIndex) & " was " & IIf(chkRemoveBit.Value = vbChecked, "removed", "flipped") & ".", mbsShieldOK, mbbOK)
   Else
     Call ShowMessageBox("Failed!", APP_NAME & " failed to complete the task.", "", mbsShieldError, mbbOK)
   End If
 End Sub
 
 Private Sub Form_Load()
+  txtBit.MaxLength = 1
+  txtBytePos.MaxLength = 14
   LoadWindowSettings
 End Sub
 
@@ -496,33 +512,28 @@ Private Sub Form_Unload(Cancel As Integer)
 End Sub
 
 Private Sub txtBit_Change()
-  BitIndex = CInt(Val(txtBit.Text))
+  Dim v As Currency
+  v = ParseWholeNumber(txtBit.Text)
+  If (v >= 1 And v <= 8) Then BitIndex = CInt(v) Else BitIndex = 0
   CheckIfReady
 End Sub
 
 Private Sub txtBit_KeyPress(KeyAscii As Integer)
-  Select Case KeyAscii
-    Case vbKeyBack, vbKeyDelete, vbKeyHome, vbKeyEnd
-      Exit Sub
-    Case vbKeyUp, vbKeyDown, vbKeyLeft, vbKeyRight
-      Exit Sub
-  End Select
-  If (KeyAscii < 48 Or KeyAscii > 56) Then KeyAscii = 0
+  'KeyPress receives characters. Delete, Home, End and the arrow keys never
+  'arrive here, so they need no exception. Characters below 32 are Backspace
+  'and the Ctrl+C, Ctrl+V and Ctrl+X shortcuts.
+  If KeyAscii < 32 Then Exit Sub
+  If (KeyAscii < 49 Or KeyAscii > 56) Then KeyAscii = 0 'only "1" to "8"
 End Sub
 
 Private Sub txtBytePos_Change()
-  BytePosition = CCur(Val(txtBytePos.Text))
+  BytePosition = ParseWholeNumber(txtBytePos.Text)
   CheckIfReady
 End Sub
 
 Private Sub txtBytePos_KeyPress(KeyAscii As Integer)
-  Select Case KeyAscii
-    Case vbKeyBack, vbKeyDelete, vbKeyHome, vbKeyEnd
-      Exit Sub
-    Case vbKeyUp, vbKeyDown, vbKeyLeft, vbKeyRight
-      Exit Sub
-  End Select
-  If (KeyAscii < 48 Or KeyAscii > 57) Then KeyAscii = 0
+  If KeyAscii < 32 Then Exit Sub
+  If (KeyAscii < 48 Or KeyAscii > 57) Then KeyAscii = 0 'only "0" to "9"
 End Sub
 
 Private Sub txtFileName_Change()

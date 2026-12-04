@@ -124,10 +124,11 @@ Public Type OSVERSIONINFO
 End Type
 
 Private Declare Function GetOpenFileName Lib "comdlg32" Alias "GetOpenFileNameA" (pOpenfilename As OPENFILENAME) As Long
+Private Declare Function GetSaveFileName Lib "comdlg32" Alias "GetSaveFileNameA" (pOpenfilename As OPENFILENAME) As Long
 
 Private Declare Function SetWindowPos Lib "user32.dll" (ByVal hWnd As Long, ByVal hWndInsertAfter As Long, ByVal X As Long, ByVal Y As Long, ByVal cX As Long, ByVal cY As Long, ByVal wFlags As Long) As Long
 Private Declare Sub InitCommonControls9x Lib "comctl32" Alias "InitCommonControls" ()
-Private Declare Function InitCommonControlsEx Lib "comctl32" (lpInitCtrls As tagINITCOMMONCONTROLSEX) As Boolean
+Private Declare Function InitCommonControlsEx Lib "comctl32" (lpInitCtrls As tagINITCOMMONCONTROLSEX) As Long
 
 Private Declare Function FindClose Lib "kernel32" (ByVal hFindFile As Long) As Long
 Private Declare Function FindFirstFile Lib "kernel32" Alias "FindFirstFileA" (ByVal lpFileName As String, lpFindFileData As WIN32_FIND_DATA) As Long
@@ -135,30 +136,37 @@ Private Declare Function FindNextFile Lib "kernel32" Alias "FindNextFileA" (ByVa
 
 Private Declare Function RtlGetVersion Lib "ntdll.dll" (lpVersionInformation As OSVERSIONINFO) As Long
 
-Public Function BrowseForFileA(Title As String, hwndOwner As Long) As String
+'Shows the "Open" dialog, or the "Save As" dialog when ForSaving is True.
+'The "Save As" dialog also accepts the name of a file that does not exist yet.
+Public Function BrowseForFileA(Title As String, hwndOwner As Long, Optional ForSaving As Boolean = False) As String
   Dim ofn As OPENFILENAME
   Dim sFilter As String
   Dim pos As Long
-  Dim buff As String
-  Dim sLongName As String
-  Dim sShortName As String
+  Dim r As Long
   sFilter = "All Files" & vbNullChar & "*.*" & vbNullChar & vbNullChar
   With ofn
     .nStructSize = Len(ofn)
     .hwndOwner = hwndOwner
     .sFilter = sFilter
     .nFilterIndex = 0
-    .sFile = Space(1024) & vbNullChar & vbNullChar
+    .sFile = String$(1026, vbNullChar)
     .nMaxFile = Len(.sFile)
     .sDefFileExt = "" & vbNullChar & vbNullChar
-    .sFileTitle = vbNullChar & Space(512) & vbNullChar & vbNullChar
+    .sFileTitle = String$(515, vbNullChar)
     .nMaxTitle = Len(.sFileTitle)
     .sInitialDir = vbNullChar & vbNullChar
     .sDialogTitle = Title
-    .Flags = OFS_FILE_OPEN_FLAGS Or OFN_ALLOWMULTISELECT
+    If ForSaving = True Then .Flags = OFS_FILE_SAVE_FLAGS Else .Flags = OFS_FILE_OPEN_FLAGS
   End With
-  If GetOpenFileName(ofn) Then
-    BrowseForFileA = Trim$(Left$(ofn.sFile, (Len(ofn.sFile) - 2)))
+  If ForSaving = True Then r = GetSaveFileName(ofn) Else r = GetOpenFileName(ofn)
+  If r <> 0 Then
+    'The name ends at the first null character. Anything after it is unused buffer.
+    pos = InStr(ofn.sFile, vbNullChar)
+    If pos > 0 Then
+      BrowseForFileA = Left$(ofn.sFile, (pos - 1))
+    Else
+      BrowseForFileA = ofn.sFile
+    End If
   End If
 End Function
 
@@ -169,7 +177,7 @@ Public Function InitCommonControls(Optional ccFlags As COMMONCONTROLS_CLASSES = 
     .dwSize = Len(icc)
     .dwICC = ccFlags
   End With
-  InitCommonControls = InitCommonControlsEx(icc)
+  InitCommonControls = (InitCommonControlsEx(icc) <> 0)
 ExitNow:
   On Error GoTo 0
   Exit Function
@@ -215,15 +223,25 @@ Public Sub WindowOnTop(hWnd As Long, OnTop As Boolean)
 End Sub
 
 Public Function GetRandomNumber(Min As Currency, Max As Currency) As Currency
-  Dim r As Currency
-  r = ((Rnd * Max) + Min)
+  'Returns a whole number from Min to Max, both included.
+  'One Rnd call has only 24 random bits, which cannot reach every byte of a
+  'file larger than 16 MB. Two calls are combined to get 48 bits.
+  Dim f As Double, r As Double
+  If Max <= Min Then GetRandomNumber = Min: Exit Function
+  f = CDbl(Rnd) + (CDbl(Rnd) / 16777216#)
+  r = Int(f * (CDbl(Max - Min) + 1#)) + CDbl(Min)
   If r < Min Then r = Min Else If r > Max Then r = Max
-  GetRandomNumber = Int(r)
+  GetRandomNumber = CCur(r)
 End Function
 
 Public Function IsWindowsVistaOrHigher() As Boolean
-  Dim vInfo As OSVERSIONINFO
-  vInfo.dwOSVersionInfoSize = LenB(vInfo)
-  Call RtlGetVersion(vInfo)
-  IsWindowsVistaOrHigher = IIf(vInfo.dwMajorVersion >= 6, True, False)
+  Static hasVistaInfo As Boolean, isVista As Boolean
+  If hasVistaInfo = False Then
+    Dim vInfo As OSVERSIONINFO
+    vInfo.dwOSVersionInfoSize = LenB(vInfo)
+    Call RtlGetVersion(vInfo)
+    isVista = IIf(vInfo.dwMajorVersion >= 6, True, False)
+    hasVistaInfo = True
+  End If
+  IsWindowsVistaOrHigher = isVista
 End Function

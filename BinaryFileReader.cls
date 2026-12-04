@@ -54,6 +54,7 @@ Private Const GENERIC_READ As Long = &H80000000
 Private Const FILE_SHARE_READ As Long = &H1
 Private Const FILE_ATTRIBUTE_NORMAL As Long = &H80&
 Private Const CREATE_ALWAYS = 2
+Private Const OPEN_EXISTING = 3
 Private Const OPEN_ALWAYS = 4
 Private Const INVALID_HANDLE_VALUE = -1
 Private Const INVALID_SET_FILE_POINTER = -1
@@ -183,7 +184,9 @@ Public Sub OpenFile(ByVal OPENFILENAME As String, Optional ForceDeleteExistingFi
         RaiseError HBF_FILE_ALREADY_OPEN
     End If
     Dim oFlag As Long
-    If ForceDeleteExistingFile = True Then oFlag = CREATE_ALWAYS Else oFlag = OPEN_ALWAYS
+    'Without ForceDeleteExistingFile the file must already exist.
+    'OPEN_ALWAYS would silently create an empty file from a mistyped name.
+    If ForceDeleteExistingFile = True Then oFlag = CREATE_ALWAYS Else oFlag = OPEN_EXISTING
     hFile = CreateFile(OPENFILENAME, GENERIC_WRITE Or GENERIC_READ, 0, _
                        0, oFlag, FILE_ATTRIBUTE_NORMAL, 0)
     If hFile = INVALID_HANDLE_VALUE Then
@@ -192,14 +195,13 @@ Public Sub OpenFile(ByVal OPENFILENAME As String, Optional ForceDeleteExistingFi
     sFName = OPENFILENAME
 End Sub
 
-Public Sub OpenForRead(ByVal OPENFILENAME As String, Optional ForceDeleteExistingFile As Boolean = False)
+Public Sub OpenForRead(ByVal OPENFILENAME As String)
     If hFile <> INVALID_HANDLE_VALUE Then
         RaiseError HBF_FILE_ALREADY_OPEN
     End If
-    Dim oFlag As Long
-    If ForceDeleteExistingFile = True Then oFlag = CREATE_ALWAYS Else oFlag = OPEN_ALWAYS
+    'A file opened for reading must already exist and is never created or emptied.
     hFile = CreateFile(OPENFILENAME, GENERIC_READ, FILE_SHARE_READ, _
-                       0, oFlag, FILE_ATTRIBUTE_NORMAL, 0)
+                       0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0)
     If hFile = INVALID_HANDLE_VALUE Then
         RaiseError HBF_OPEN_FAILURE
     End If
@@ -291,7 +293,8 @@ Private Sub RaiseError(ByVal ErrorCode As HBF_Errors)
         Win32Text = vbNewLine & "Error " & Win32Err & vbNewLine _
                   & DecodeAPIErrors(Win32Err)
     End If
-    If IsOpen Then CloseFile
+    'The file is left open here. Closing it made every "Retry" fail, and made the
+    'error handlers crash when they asked for the name of the now closed file.
     Select Case ErrorCode
         Case HBF_FILE_ALREADY_OPEN
             Err.Raise HBF_FILE_ALREADY_OPEN, HBF_SOURCE, _

@@ -14,10 +14,11 @@ Public Function ManipulateBitInFile(FileName As String, BytePosition As Currency
   Set bFile = New BinaryFileReader
   ReDim bData(1 To 1) As Byte
   If OpenFileInFileReader(bFile, FileName, False) = False Then GoTo ExitManipulate
-  bFile.SeekAbsolute (BytePosition - 1)
+  If IsBytePositionInFile(bFile, BytePosition) = False Then GoTo ExitManipulate
+  If SeekInFileReader(bFile, (BytePosition - 1)) = False Then GoTo ExitManipulate
   If ReadFromFileReader(bFile, bData()) = False Then GoTo ExitManipulate
   ManipulateSingleBitArray bData(), BitIndex, BitOperation
-  bFile.SeekAbsolute (BytePosition - 1)
+  If SeekInFileReader(bFile, (BytePosition - 1)) = False Then GoTo ExitManipulate
   If WriteToFileReader(bFile, bData()) = False Then GoTo ExitManipulate
   ManipulateBitInFile = True
 ExitManipulate:
@@ -27,10 +28,10 @@ End Function
 Public Function ManipulateBitToNewFile(SourceFileName As String, TargetFileName As String, BytePosition As Currency, BitIndex As Integer, BitOperation As Bit_Manipulation_Method) As Boolean
   If (BitIndex < 1 Or BitIndex > 8) Then Exit Function
   Dim bFileRead As BinaryFileReader, bFileWrite As BinaryFileReader, bData() As Byte, TotalSize As Currency
-  TotalSize = GetFileSizeA(SourceFileName)
   Set bFileRead = New BinaryFileReader
   Set bFileWrite = New BinaryFileReader
   If OpenFileInFileReader(bFileRead, SourceFileName, True) = False Then GoTo ExitManipulate
+  If IsBytePositionInFile(bFileRead, BytePosition, TotalSize) = False Then GoTo ExitManipulate
   If OpenFileInFileReader(bFileWrite, TargetFileName, False, True) = False Then GoTo ExitManipulate
   If CopyBytesFromFileToFile(bFileRead, bFileWrite, (BytePosition - 1)) = False Then GoTo ExitManipulate
   ReDim bData(1 To 1) As Byte
@@ -88,6 +89,38 @@ OpenError:
   End Select
 End Function
 
+'Checks the byte position against the real size of the open file.
+'The size shown in the window can be outdated if the file changed in the meantime.
+Private Function IsBytePositionInFile(FileReader As BinaryFileReader, BytePosition As Currency, Optional FileSize As Currency) As Boolean
+  On Error GoTo SizeError
+  FileSize = FileReader.FileLen
+  On Error GoTo 0
+  If (BytePosition >= 1 And BytePosition <= FileSize) Then
+    IsBytePositionInFile = True
+  Else
+    Call ShowErrorMessage("Finding the byte", "Byte position " & CStr(BytePosition) & " is outside the file. The file is " & CStr(FileSize) & " bytes long.", 0, FileReader.FileName, mbbOK)
+  End If
+  Exit Function
+SizeError:
+  Call ShowErrorMessage("Reading the file size", Err.Description, Err.Number, , mbbOK)
+End Function
+
+Private Function SeekInFileReader(FileReader As BinaryFileReader, Position As Currency) As Boolean
+  On Error GoTo SeekError
+  FileReader.SeekAbsolute Position
+  SeekInFileReader = True
+ExitSeek:
+  On Error GoTo 0
+  Exit Function
+SeekError:
+  Select Case ShowErrorMessage("Seeking in file", Err.Description, Err.Number)
+    Case MessageBoxButtons.mbbRetry
+      Resume
+    Case Else
+      Resume ExitSeek
+  End Select
+End Function
+
 Private Sub CloseFileReader(FileReader As BinaryFileReader)
   If Not FileReader Is Nothing Then If FileReader.IsOpen() = True Then FileReader.CloseFile
 End Sub
@@ -113,14 +146,22 @@ ExitCopy:
 End Function
 
 Private Function ReadFromFileReader(SourceFileReader As BinaryFileReader, DataArray() As Byte) As Boolean
+  Dim bytesRead As Long, fName As String
   On Error GoTo ReadError
-  Call SourceFileReader.ReadBytes(DataArray())
+  fName = SourceFileReader.FileName
+  bytesRead = SourceFileReader.ReadBytes(DataArray())
+  If bytesRead <> ((UBound(DataArray) - LBound(DataArray)) + 1) Then
+    'The file ended before all the data was read. Never write a half-filled buffer.
+    On Error GoTo 0
+    Call ShowErrorMessage("Reading from file", "The file ended unexpectedly. It may have been changed by another program.", 0, fName, mbbOK)
+    Exit Function
+  End If
   ReadFromFileReader = True
 ExitRead:
   On Error GoTo 0
   Exit Function
 ReadError:
-  Select Case ShowErrorMessage("Reading from file", Err.Description, Err.Number, SourceFileReader.FileName)
+  Select Case ShowErrorMessage("Reading from file", Err.Description, Err.Number, fName)
     Case MessageBoxButtons.mbbRetry
       Resume
     Case Else
@@ -129,14 +170,16 @@ ReadError:
 End Function
 
 Private Function WriteToFileReader(TargetFileReader As BinaryFileReader, DataArray() As Byte) As Boolean
+  Dim fName As String
   On Error GoTo WriteError
+  fName = TargetFileReader.FileName
   Call TargetFileReader.WriteBytes(DataArray())
   WriteToFileReader = True
 ExitWrite:
   On Error GoTo 0
   Exit Function
 WriteError:
-  Select Case ShowErrorMessage("Writing to file", Err.Description, Err.Number, TargetFileReader.FileName)
+  Select Case ShowErrorMessage("Writing to file", Err.Description, Err.Number, fName)
     Case MessageBoxButtons.mbbRetry
       Resume
     Case Else

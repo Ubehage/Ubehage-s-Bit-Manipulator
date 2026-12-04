@@ -1,5 +1,5 @@
 Attribute VB_Name = "modControls"
-'Option Explicit
+Option Explicit
 
 Global Const FONT_MAIN As String = "Segoe UI"
 Global Const FONT_SECONDARY As String = "Consolas"
@@ -48,10 +48,10 @@ Private Const ICC_DATE_CLASSES  As Long = &H100
 Private Const ICC_USEREX_CLASSES  As Long = &H200
 Private Const ICC_COOL_CLASSES  As Long = &H400
 Private Const ICC_INTERNET_CLASSES  As Long = &H800
-Private Const ICC_PAGESCROLLER_CLASS  As Long = 1000
-Private Const ICC_NATIVEFNTCTL_CLASS  As Long = 2000
-Private Const ICC_STANDARD_CLASSES  As Long = 4000
-Private Const ICC_LINK_CLASS  As Long = 8000
+Private Const ICC_PAGESCROLLER_CLASS  As Long = &H1000
+Private Const ICC_NATIVEFNTCTL_CLASS  As Long = &H2000
+Private Const ICC_STANDARD_CLASSES  As Long = &H4000
+Private Const ICC_LINK_CLASS  As Long = &H8000&
 
 Public Enum COMMONCONTROLS_CLASSES
   ccListView_Classes = ICC_LISTVIEW_CLASSES
@@ -95,6 +95,7 @@ Public Declare Function GetClientRect Lib "user32" (ByVal hWnd As Long, lpRect A
 Public Declare Function GetCursorPos Lib "user32" (lpPoint As POINTAPI) As Long
 Public Declare Function SetCapture Lib "user32" (ByVal hWnd As Long) As Long
 Public Declare Function ReleaseCapture Lib "user32" () As Long
+Public Declare Function GetCapture Lib "user32" () As Long
 
 Public Function IsPointInRect(pRect As RECT, pPoint As POINTAPI) As Boolean
   With pRect

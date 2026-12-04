@@ -1,4 +1,4 @@
-# Ubehage's Bit Manipulator v1.1.1
+# Ubehage's Bit Manipulator v1.1.2
 
 A small and portable program for flipping or removing a single bit anywhere in a file.  
 
@@ -11,6 +11,17 @@ A small and portable program for flipping or removing a single bit anywhere in a
 - Remember to take backup of important data.
 
 ## Recent changes
+- 1.1.2
+  - "Let me select the target file" only accepted a file that already existed. It now opens a "Save As" dialog, so you can type a new name.
+  - The program crashed if reading or writing failed, and "Retry" could never succeed.
+  - A mistyped source file name could create a new, empty file.
+  - Pasting text into the byte or bit box could crash the program. The boxes now take digits only, and Ctrl+C, Ctrl+V and Ctrl+X work in them.
+  - The default new file name was wrong when a folder name contained a dot, and ended with a dot when the file had no extension.
+  - The byte position is now checked against the real file size before anything is written.
+  - "Autoselect a random byte" could not reach every byte in files larger than 16 MB.
+  - The window title showed the version as "1,1.1".
+  - Buttons and checkboxes could stay highlighted after switching to another window.
+  - On Windows XP, message boxes showed the wrong icon.
 - 1.1.1
   - On very large files, the program could crash due to limitations in filesize.  
     Added true 64bit support to large files.

@@ -39,6 +39,7 @@ End Property
 Public Property Let Caption(New_Caption As String)
   If m_Caption = New_Caption Then Exit Property
   m_Caption = New_Caption
+  UserControl.PropertyChanged PROPNAME_CAPTION
   Refresh
 End Property
 
