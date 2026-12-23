@@ -3,11 +3,18 @@ Option Explicit
 
 Global Const APP_NAME = "Ubehage's Bit Manipulator"
 
+Private Declare Function LoadLibrary Lib "kernel32" Alias "LoadLibraryA" (ByVal lpLibFileName As String) As Long
+
 Global ChangedByCode As Boolean
 
 Sub Main()
-  'ccStandard_Classes is left out on purpose. With it, the program crashes
-  'when it closes (exit code 0xC000041D). Tested 2026-12-04.
+  'The common-controls standard of every PowerTool (VB6.md): keep comctl32.dll loaded until the process ends,
+  'so that it cannot unload while the windows still use it when the program closes. Never freed.
+  Call LoadLibrary("comctl32.dll")
+  'ccStandard_Classes is left out on purpose (VB6.md). The VB6 runtime frees the DLLs of its Declare
+  'statements while the program ends. With this flag nothing else held comctl32.dll, so it was unloaded
+  'while VB's windows still used it, and the program crashed on closing (0xC000041D, event 1000
+  '"comctl32.DLL_unloaded"; proven 2026-12-23).
   Call InitCommonControls(ccAll_Classes And Not ccStandard_Classes)
   Randomize Timer
   LoadForm

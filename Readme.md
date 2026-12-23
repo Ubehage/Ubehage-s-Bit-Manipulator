@@ -1,4 +1,4 @@
-# Ubehage's Bit Manipulator v1.1.2
+# Ubehage's Bit Manipulator v1.1.3
 
 A small and portable program for flipping or removing a single bit anywhere in a file.  
 
@@ -11,6 +11,8 @@ A small and portable program for flipping or removing a single bit anywhere in a
 - Remember to take backup of important data.
 
 ## Recent changes
+- 1.1.3
+  - The Windows common-controls library now stays loaded until the program has closed, so it can never be unloaded while the window still uses it. This is the same common-controls setup as in every PowerTool.
 - 1.1.2
   - "Let me select the target file" only accepted a file that already existed. It now opens a "Save As" dialog, so you can type a new name.
   - The program crashed if reading or writing failed, and "Retry" could never succeed.
